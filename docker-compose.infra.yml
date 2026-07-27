@@ -75,6 +75,26 @@ services:
       while :; do certbot renew --webroot -w /var/www/certbot --quiet;
       sleep 12h & wait $${!}; done"
 
+  # Restarts any container reporting `(unhealthy)` from its HEALTHCHECK. Docker
+  # by itself only restarts on hard exit, not on unhealthy — this closes that
+  # gap. Mounts the Docker socket, which is effectively root on the daemon;
+  # tradeoff we accept for auto-recovery.
+  autoheal:
+    image: willfarrell/autoheal:latest
+    container_name: marketplace_autoheal
+    restart: unless-stopped
+    environment:
+      # `all` = watch every container with a HEALTHCHECK, no label needed.
+      AUTOHEAL_CONTAINER_LABEL: all
+      AUTOHEAL_INTERVAL: 10
+      AUTOHEAL_START_PERIOD: 0
+      CURL_TIMEOUT: 30
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
 networks:
   marketplace_net:
     external: true
